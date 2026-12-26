@@ -1,4 +1,8 @@
-"""Shared Decimal helpers for exact currency and percentage math."""
+"""Shared Decimal helpers for exact currency and percentage math.
+
+Per docs/database.md (Nihar): all money columns use NUMERIC(12, 2)
+(up to 9,999,999,999.99). Always use Decimal, never float.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +10,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 MONEY_QUANT = Decimal("0.01")
 ZERO = Decimal("0.00")
+MAX_NUMERIC_12_2 = Decimal("9999999999.99")
 
 
 def to_decimal(value: Decimal | int | float | str, field_name: str = "value") -> Decimal:
@@ -30,8 +35,11 @@ def to_decimal(value: Decimal | int | float | str, field_name: str = "value") ->
 
 
 def round_money(value: Decimal | int | float | str) -> Decimal:
-    """Round a monetary amount to 2 decimal places using standard half-up rounding."""
-    return to_decimal(value, "amount").quantize(MONEY_QUANT, rounding=ROUND_HALF_UP)
+    """Round a monetary amount to 2 decimal places matching NUMERIC(12, 2)."""
+    rounded = to_decimal(value, "amount").quantize(MONEY_QUANT, rounding=ROUND_HALF_UP)
+    if abs(rounded) > MAX_NUMERIC_12_2:
+        raise ValueError("amount exceeds NUMERIC(12, 2) limit (9999999999.99).")
+    return rounded
 
 
 def ensure_non_negative(
